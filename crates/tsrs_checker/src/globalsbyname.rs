@@ -152,9 +152,15 @@ impl Checker {
             }
         }
         for &(_, file) in &files {
-            for (_, block) in global_blocks(file) {
+            for (node, block) in global_blocks(file) {
                 if let Some(symbol) = block.exports().and_then(|t| t.lookup_hashed(key)) {
                     self.merge_global_symbol(symbol);
+                    // A declaration of a block in an ambient module sees all that any file declares in that module, and
+                    // no lookup of the module led here.
+                    let around = ast::find_ancestor(node.parent(), ast::is_ambient_module);
+                    if let Some(module) = around.and_then(|m| m.symbol()) {
+                        self.merge_global_named(module.name());
+                    }
                 }
             }
         }

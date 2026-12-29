@@ -255,6 +255,15 @@ const PACKAGES: &[(&str, &str)] = &[
         "/node_modules/@types/pattern/index.d.ts",
         "declare module '*.css' { const css: 6; export default css; }",
     ),
+    // A block in an ambient module sees what another file adds to that module.
+    (
+        "/node_modules/@types/nested/index.d.ts",
+        "/// <reference path=\"more.d.ts\" />\ndeclare module 'nested' { global { interface Nested { sibling: Sibling; } var nested: Nested; } }",
+    ),
+    (
+        "/node_modules/@types/nested/more.d.ts",
+        "declare module 'nested' { export type Sibling = { deep: 10 }; }",
+    ),
     (UNUSED, "interface NobodyAsks { x: 1; }"),
 ];
 
@@ -331,7 +340,7 @@ const first = over('x'); const second = over(1);
 const a = Space.a; const b = Space.b;
 const block = fromBlock.b.deep;
 const nothing = undefined; const which = (null! as Ordered).which();
-const both = fromBlock.both.a;",
+const both = fromBlock.both.a; const nestedIn = nested.sibling.deep;",
     );
     assert_eq!(type_of(&found, "fromA"), "number");
     assert_eq!(type_of(&found, "fromB"), "Set<string>");
@@ -341,6 +350,7 @@ const both = fromBlock.both.a;",
     assert_eq!(type_of(&found, "block"), "3");
     // Looked up from inside the block that declares the other part.
     assert_eq!(type_of(&found, "both"), "7");
+    assert_eq!(type_of(&found, "nestedIn"), "10");
     // The overload of the later file comes first.
     assert_eq!(type_of(&found, "which"), "\"scoped\"");
     for unread in ["*", UNUSED, "bundled:///libs/lib.dom.d.ts"] {
