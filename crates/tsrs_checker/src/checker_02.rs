@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use crate::*;
 use rustc_hash::FxHashMap;
 use std::fmt::Display;
@@ -85,6 +86,7 @@ impl Checker {
         meaning: SymbolFlags,
     ) -> Option<P<Symbol>> {
         if meaning.intersects(SymbolFlags::All) {
+            self.merge_global_for_lookup(symbols, name);
             let symbol =
                 symbols.and_then(|symbols| symbols.lookup(name)).map(|s| self.get_merged_symbol(s));
             if let Some(symbol) = symbol {

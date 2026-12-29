@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use crate::*;
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
@@ -2197,16 +2198,15 @@ impl Checker {
             return;
         }
         // Combinations of function, class, enum and module
+        if symbol == self.global_this_symbol {
+            self.merge_all_globals();
+        }
         let mut members = self.get_exports_of_symbol(symbol);
         if symbol == self.global_this_symbol {
             let vars_only = SymbolTable::new();
             if let Some(members) = members {
                 for p in members.values() {
-                    if !(p.flags().intersects(SymbolFlags::BlockScoped)
-                        || p.flags().intersects(SymbolFlags::ValueModule)
-                            && !p.declarations().is_empty()
-                            && p.declarations().iter().all(|d| ast::is_ambient_module(*d)))
-                    {
+                    if is_member_of_global_this(p) {
                         vars_only.set(p.name(), p);
                     }
                 }

@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use crate::*;
 use std::borrow::Cow;
 use tsrs_ast as ast;
@@ -1154,6 +1155,7 @@ impl Checker {
                         return self.any_type;
                     }
                     if left_type.symbol() == Some(self.global_this_symbol) {
+                        self.merge_global_named(right.text());
                         let global_symbol =
                             self.global_this_symbol.exports().and_then(|e| e.lookup(right.text()));
                         if global_symbol

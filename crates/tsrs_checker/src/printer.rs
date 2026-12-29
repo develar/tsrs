@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use std::collections::hash_map::Entry;
 use std::rc::Rc;
 
@@ -2143,6 +2144,7 @@ impl Checker {
             location = loc.parent();
         }
 
+        self.merge_all_globals();
         let globals = self.globals;
         callback(self, Some(globals), symbol_table_id_from_globals(), false, true, None)
     }

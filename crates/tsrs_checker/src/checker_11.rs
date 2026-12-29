@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use crate::*;
 
 /// tsrs-only (`--fast`): key for `Checker::resolving_alias_memo`.
@@ -771,7 +772,10 @@ impl Checker {
         // A name that occurs in more than one constituent occurs in one other than skipped, so skipped
         // only needs its members looked up, which may not resolve them.
         let types = t.types();
-        let skipped = if self.lazy_members {
+        let global_this = types.iter().position(|&t| self.is_unlisted_global_this(t));
+        let skipped = if global_this.is_some() {
+            global_this
+        } else if self.lazy_members {
             types.iter().position(|&t| {
                 // Mapped types with an `as` clause are not given lazy tables and are resolved
                 // in full on lookup; skipping them only reorders resolution (issue #649).

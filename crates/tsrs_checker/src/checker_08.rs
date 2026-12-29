@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use crate::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::OnceCell;
@@ -1142,6 +1143,7 @@ impl Checker {
         if !self.ambient_modules_once {
             self.ambient_modules_once = true;
             let mut seen: FxHashSet<P<Symbol>> = FxHashSet::default();
+            self.merge_all_globals();
             for (sym, global) in self.globals.entries() {
                 if ast::is_ambient_module_symbol_name(sym) {
                     self.ambient_modules.push(global);

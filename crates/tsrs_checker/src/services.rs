@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use crate::*;
 use tsrs_ast as ast;
 use tsrs_ast::*;
@@ -136,6 +137,7 @@ impl Checker {
             location = loc.parent();
         }
 
+        self.merge_all_globals();
         copy_symbols(Some(self.globals), meaning);
 
         symbols.delete(INTERNAL_SYMBOL_NAME_THIS); // Not a symbol, a keyword

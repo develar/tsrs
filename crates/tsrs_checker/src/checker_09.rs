@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use crate::*;
 use smallvec::SmallVec;
 use tsrs_ast::*;
@@ -3324,6 +3325,7 @@ impl Checker {
     ) -> &'static [P<Signature>] {
         if !t.flags().intersects(TypeFlags::StructuredType)
             || t.object_flags().intersects(ObjectFlags::Mapped | ObjectFlags::ReverseMapped)
+            || self.is_unlisted_global_this(t)
         {
             return &[];
         }
@@ -3364,6 +3366,7 @@ impl Checker {
         if t.flags().intersects(TypeFlags::StructuredType) {
             if t.object_flags().intersects(ObjectFlags::Mapped)
                 && self.mapped_types_without_index_infos.contains(&t)
+                || self.is_unlisted_global_this(t)
             {
                 return &[];
             }
@@ -4243,6 +4246,9 @@ impl Checker {
             && let Some(lazy) = self.get_lazy_mapped_table(t)
             && let Some(member) = self.get_lazy_mapped_type_member(t, &lazy, name)
         {
+            return member;
+        }
+        if let Some(member) = self.get_member_of_global_this(t, name) {
             return member;
         }
         self.resolve_structured_type_members(t);

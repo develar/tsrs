@@ -1,9 +1,11 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 mod affinity_test;
 mod arena_leak_889_test;
 mod checker_test;
 mod checkerpool_default_checker_tests;
 mod checkerpool_stealing_tests;
 mod contentmapper_test;
+mod deferred_globals_test;
 mod diagnosticwriter_test;
 mod modulespecifiers_oracle_test;
 mod program_test;

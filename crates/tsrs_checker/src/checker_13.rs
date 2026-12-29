@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use crate::*;
 use smallvec::SmallVec;
 use tsrs_ast as ast;
@@ -1667,7 +1668,7 @@ impl Checker {
     // checker.go:26955
     pub(crate) fn is_empty_object_type(&mut self, t: P<Type>) -> bool {
         if t.flags().intersects(TypeFlags::Object) {
-            if self.is_generic_mapped_type(t) {
+            if self.is_generic_mapped_type(t) || self.is_unlisted_global_this(t) {
                 return false;
             }
             self.resolve_structured_type_members(t);
@@ -3410,6 +3411,7 @@ impl Checker {
                     }
                 }
                 let global_this_export = if has_prop_name {
+                    self.merge_global_named(&prop_name);
                     self.global_this_symbol.exports().and_then(|e| e.lookup(&prop_name))
                 } else {
                     None

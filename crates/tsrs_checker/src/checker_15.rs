@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use crate::*;
 use std::fmt::Display;
 use tsrs_ast as ast;
@@ -1788,6 +1789,11 @@ impl Checker {
     // checker.go:31629
     pub(crate) fn is_function_object_type(&mut self, t: P<Type>) -> bool {
         if t.object_flags().intersects(ObjectFlags::EvolvingArray) {
+            return false;
+        }
+        if self.is_unlisted_global_this(t)
+            && self.get_member_of_structured_type(t, "bind").is_none()
+        {
             return false;
         }
         // We do a quick check for a "bind" property before performing the more expensive subtype

@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 //! Port of `internal/checker` (and `internal/evaluator`). See docs/CHECKER.md.
 //!
 //! Every module does `use crate::*;`, which brings the data model and the common imports below into scope.
@@ -159,6 +160,9 @@ pub(crate) use grammarchecks::*;
 pub mod utilities;
 pub use utilities::new_diagnostic_for_node;
 pub(crate) use utilities::*;
+mod globalsbyname;
+pub use globalsbyname::DeferredGlobals;
+pub(crate) use globalsbyname::{GlobalsByName, is_member_of_global_this};
 mod exports;
 mod jsdoc;
 mod jsx;

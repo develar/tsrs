@@ -1,3 +1,4 @@
+// Modified in the fork github.com/develar/tsrs, 2026-12-29: globals merged by name (`Program::deferred_globals`).
 use tsrs_core::tspath::Path;
 use tsrs_core::{CompilerOptions, ModuleKind, ResolutionMode};
 use tsrs_module::{ModeAwareCache, ResolvedModule};
@@ -71,6 +72,13 @@ pub trait Program: Send + Sync {
 
     /// Member names shared by all checkers during a one-shot, JavaScript-only `--noCheck` emit.
     fn js_emit_const_enum_names(&self) -> Option<&FxHashSet<&'static str>> {
+        None
+    }
+
+    /// Not in Go: the files that are not in `source_files` because no global of theirs was looked up yet. The checker
+    /// asks for those that declare a name when it looks the name up first, and merges it then (globalsbyname.rs). A file
+    /// that augments a module other than `global`, or declares a pattern ambient module, has to be in `source_files`.
+    fn deferred_globals(&self) -> Option<&dyn DeferredGlobals> {
         None
     }
 
