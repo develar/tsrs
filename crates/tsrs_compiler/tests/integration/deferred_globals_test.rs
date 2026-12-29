@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use rustc_hash::FxHashMap;
 use tsrs_ast::{self as ast, Node, SourceFile};
-use tsrs_checker::{self as checker, DeferredGlobals};
+use tsrs_checker::{self as checker, DeferredGlobals, FileOrder};
 use tsrs_core::tspath::Path;
 use tsrs_core::{CompilerOptions, ModuleKind, P, ResolutionMode};
 use tsrs_module::{ModeAwareCache, ResolvedModule};
@@ -36,6 +36,8 @@ struct Deferring {
     base: &'static Program,
     read: &'static [P<SourceFile>],
     deferred: Vec<(usize, P<SourceFile>)>,
+    /// Whether `read` lacks the scripts an import leads to, and the program says their order.
+    by_import: bool,
     /// The files given, and `*` for all of them.
     given: Mutex<Vec<String>>,
 }
@@ -62,11 +64,18 @@ fn stays(file: P<SourceFile>) -> bool {
 }
 
 impl Deferring {
-    fn new(base: &'static Program) -> &'static Deferring {
+    fn new(base: &'static Program, by_import: bool) -> &'static Deferring {
         let files = checker::Program::source_files(base).iter().copied().enumerate();
+        let files = files.filter(|(_, file)| {
+            !by_import || file.is_declaration_file() || file.file_name() == "/main.ts"
+        });
         let (read, deferred): (Vec<_>, Vec<_>) = files.partition(|&(_, file)| stays(file));
         let read = Vec::leak(read.into_iter().map(|(_, file)| file).collect());
-        Box::leak(Box::new(Deferring { base, read, deferred, given: Mutex::default() }))
+        Box::leak(Box::new(Deferring { base, read, deferred, by_import, given: Mutex::default() }))
+    }
+
+    fn place(&self, file: P<SourceFile>) -> Option<usize> {
+        checker::Program::source_files(self.base).iter().position(|&f| f == file)
     }
 
     fn given(&self) -> Vec<String> {
@@ -89,7 +98,15 @@ impl DeferredGlobals for Deferring {
     }
 
     fn index_of(&self, file: P<SourceFile>) -> Option<usize> {
-        checker::Program::source_files(self.base).iter().position(|&f| f == file)
+        self.place(file).filter(|_| {
+            self.read.contains(&file) || self.deferred.iter().any(|&(_, deferred)| deferred == file)
+        })
+    }
+}
+
+impl FileOrder for Deferring {
+    fn compare(&self, a: P<SourceFile>, b: P<SourceFile>) -> std::cmp::Ordering {
+        self.place(a).cmp(&self.place(b))
     }
 }
 
@@ -100,6 +117,10 @@ impl checker::Program for Deferring {
 
     fn deferred_globals(&self) -> Option<&dyn DeferredGlobals> {
         Some(self)
+    }
+
+    fn file_order(&self) -> Option<&dyn FileOrder> {
+        self.by_import.then_some(self)
     }
 
     fn options(&self) -> P<CompilerOptions> {
@@ -241,7 +262,7 @@ const PACKAGES: &[(&str, &str)] = &[
     ),
     (
         "/node_modules/@types/umd/index.d.ts",
-        "export as namespace Umd;\nexport declare const version: 'umd';",
+        "export as namespace Umd;\nexport declare const version: 'umd';\nexport declare const arrow: (umd: string) => void;",
     ),
     (
         "/node_modules/@types/scoped/index.d.ts",
@@ -298,9 +319,15 @@ fn answers(program: &'static dyn checker::Program, backwards: bool) -> Vec<(Stri
 
 /// Checks `main` in the whole program and in one that defers, in both orders: the answers, and the files given.
 fn check(main: &str) -> (Vec<(String, String)>, Vec<String>) {
+    check_with(main, &[])
+}
+
+/// `check` with the scripts `others`, which `main` imports.
+fn check_with(main: &str, others: &[(&str, &str)]) -> (Vec<(String, String)>, Vec<String>) {
     let config = r#"{"compilerOptions": {"strict": true, "noEmit": true, "target": "es2022", "lib": ["es2022", "dom"], "types": ["*"]}, "files": ["main.ts"]}"#;
     let mut files = vec![("/main.ts", main), ("/tsconfig.json", config)];
     files.extend_from_slice(PACKAGES);
+    files.extend_from_slice(others);
     let fs: Arc<dyn FS> = Arc::new(bundled::wrap_fs(Arc::new(vfstest::from_map(files, true))));
     let host = new_compiler_host("/", Arc::clone(&fs), &bundled::lib_path(), None, None, None);
     let config_host: &'static ParseConfigHostImpl = Box::leak(Box::new(ParseConfigHostImpl { fs }));
@@ -321,9 +348,12 @@ fn check(main: &str) -> (Vec<(String, String)>, Vec<String>) {
     let mut given = Vec::new();
     for backwards in [false, true] {
         assert_eq!(answers(program, backwards), whole);
-        let deferring = Deferring::new(program);
-        assert_eq!(answers(deferring, backwards), whole, "backwards: {backwards}");
-        given.extend(deferring.given());
+        for by_import in [false, true] {
+            let deferring = Deferring::new(program, by_import);
+            let found = answers(deferring, backwards);
+            assert_eq!(found, whole, "backwards: {backwards}, by import: {by_import}");
+            given.extend(deferring.given());
+        }
     }
     (whole, given)
 }
@@ -414,4 +444,46 @@ const own = window.document; const reached = globalThis.reachable; const last: g
     assert_eq!((type_of(&found, "own"), type_of(&found, "reached")), ("Document", "5"));
     assert_eq!(type_of(&found, "last"), "Inner");
     assert!(given.iter().any(|f| f == "*"));
+}
+
+/// Types that only the place of their declarations orders: the names of their symbols are the same.
+#[test]
+fn types_of_files_an_import_leads_to_are_in_the_order_of_the_program() {
+    let first = "import './deep/last'; export function run(first: string): void {}
+export const object = { first: 1 }; export const arrow = (first: string) => {};";
+    let second = "export function run(second: string): void {}
+export const object = { second: 1 }; export const arrow = (second: string) => {};";
+    let third = "export const object = { third: 1 }; export const arrow = (third: string) => {};";
+    let (found, _) = check_with(
+        "import * as z from './z'; import * as a from './a'; import * as last from './deep/last'; import * as umd from 'umd';
+declare const flag: boolean; declare const which: 1 | 2 | 3;
+const functions = flag ? a.run : z.run; const turned = flag ? z.run : a.run;
+const objects = flag ? a.object : z.object; const arrows = flag ? a.arrow : z.arrow;
+const three = which === 1 ? a.object : which === 2 ? z.object : last.object;
+const kept = which === 1 ? a.arrow : which === 2 ? z.arrow : last.arrow;
+const list = [a.object, z.object, last.object];
+const own = flag ? a.object : { own: 1 }; const packaged = flag ? a.arrow : umd.arrow;
+const local = flag ? a.arrow : (local: string) => {};",
+        &[
+            ("/z.ts", first),
+            ("/a.ts", second),
+            ("/deep/last.ts", third),
+        ],
+    );
+    // As tsc 7.1.2 has them: `last` is imported by `z` and comes first, `main` last.
+    let expected = [
+        ("functions", "(first: string) => void"),
+        ("turned", "(first: string) => void"),
+        ("objects", "{ first: number; } | { second: number; }"),
+        ("arrows", "(first: string) => void"),
+        ("three", "{ third: number; } | { first: number; } | { second: number; }"),
+        ("kept", "(third: string) => void"),
+        ("list", "({ third: number; } | { first: number; } | { second: number; })[]"),
+        ("own", "{ second: number; } | { own: number; }"),
+        ("packaged", "(second: string) => void"),
+        ("local", "(second: string) => void"),
+    ];
+    for (name, spelled) in expected {
+        assert_eq!(type_of(&found, name), spelled, "{name}");
+    }
 }

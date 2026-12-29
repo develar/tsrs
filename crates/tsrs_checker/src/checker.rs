@@ -1125,8 +1125,8 @@ pub struct Checker {
     pub(crate) file_index_map: FxHashMap<P<SourceFile>, usize>,
     /// Not in Go: what is merged of the globals, where the program defers files (globalsbyname.rs).
     pub(crate) globals_by_name: Option<Box<GlobalsByName>>,
-    /// `source_file_and_index_of_node` (utilities.rs): (node key, file key, file index); key 0 is an empty slot.
-    pub(crate) node_file_cache: Vec<(tsrs_core::ptr::PKey, tsrs_core::ptr::PKey, usize)>,
+    /// `source_file_and_index_of_node` (utilities.rs): (node key, file, file index); key 0 is an empty slot.
+    pub(crate) node_file_cache: Vec<(tsrs_core::ptr::PKey, Option<P<SourceFile>>, Option<usize>)>,
     /// Reused buffer of `sort_symbols_by_place`.
     pub(crate) placed_symbols: Vec<(u64, P<Symbol>)>,
     pub type_count: u32,

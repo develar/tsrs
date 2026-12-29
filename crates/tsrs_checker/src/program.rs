@@ -70,6 +70,13 @@ pub trait Program: Send + Sync {
         true
     }
 
+    /// Not in Go: the order of all files, for a program that reads files as the checker follows an import to them: those
+    /// are not in `source_files`, so they have no index. Without it they are all at index 0, as in Go, and what
+    /// `compareNodes` leaves open is decided by symbol ids: by which file was asked first, and by what other threads do.
+    fn file_order(&self) -> Option<&dyn FileOrder> {
+        None
+    }
+
     /// Member names shared by all checkers during a one-shot, JavaScript-only `--noCheck` emit.
     fn js_emit_const_enum_names(&self) -> Option<&FxHashSet<&'static str>> {
         None
@@ -103,4 +110,12 @@ pub trait Program: Send + Sync {
     fn hidden_by_ts_ignore(&self, _diagnostic: P<Diagnostic>) -> bool {
         false
     }
+}
+
+/// Not in Go: see `Program::file_order`.
+pub trait FileOrder {
+    /// Which of two different files comes first: one total order of all files, those with an index too, which does not
+    /// depend on what was read or asked before. A program that is not `source_files_complete` may order files with an
+    /// index otherwise than by it; globals are merged by the index all the same.
+    fn compare(&self, a: P<SourceFile>, b: P<SourceFile>) -> std::cmp::Ordering;
 }
