@@ -173,6 +173,20 @@ impl Checker {
         }
     }
 
+    /// The exports of `symbol` where it is `globalThis`: the table of globals itself, in which a lookup merges the name.
+    /// The copy that a module gets would lack each global merged after it.
+    pub(crate) fn exports_of_global_this(&self, symbol: P<Symbol>) -> Option<P<SymbolTable>> {
+        (self.globals_by_name.is_some() && symbol == self.global_this_symbol)
+            .then_some(self.globals)
+    }
+
+    /// Before the exports of `symbol` are listed: those of `globalThis` are all globals.
+    pub(crate) fn merge_all_globals_to_list(&mut self, symbol: P<Symbol>) {
+        if symbol == self.global_this_symbol {
+            self.merge_all_globals();
+        }
+    }
+
     /// Whether `t` is `typeof globalThis` and not all globals are merged. It has no signature and no index signature.
     pub(crate) fn is_unlisted_global_this(&self, t: P<Type>) -> bool {
         self.globals_by_name.as_ref().is_some_and(|s| !s.all)

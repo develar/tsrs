@@ -146,7 +146,7 @@ impl Checker {
 
     // services.go:132
     pub fn get_exports_of_module_exported(&mut self, symbol: P<Symbol>) -> Vec<P<Symbol>> {
-        symbols_to_array(Some(self.get_exports_of_module(symbol)))
+        self.get_exports_of_module_as_array(symbol)
     }
 
     // services.go:161
@@ -387,6 +387,7 @@ impl Checker {
         module_symbol: P<Symbol>,
     ) -> Option<P<Symbol>> {
         let symbol_table = self.get_exports_of_module(module_symbol);
+        self.merge_global_for_lookup(Some(symbol_table), member_name);
         symbol_table.lookup(member_name)
     }
 
@@ -1045,6 +1046,7 @@ impl Checker {
 
     // services.go:853
     fn get_exports_of_module_as_array(&mut self, module_symbol: P<Symbol>) -> Vec<P<Symbol>> {
+        self.merge_all_globals_to_list(module_symbol);
         symbols_to_array(Some(self.get_exports_of_module(module_symbol)))
     }
 

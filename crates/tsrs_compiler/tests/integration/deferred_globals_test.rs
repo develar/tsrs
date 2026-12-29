@@ -384,3 +384,24 @@ const has: Has<'reachable'> = null!; const block: Has<'scoped'> = null!; const n
     assert_eq!((type_of(&found, "block"), type_of(&found, "none")), ("2", "2"));
     assert!(given.iter().any(|f| f == "*"));
 }
+
+#[test]
+fn a_global_named_through_global_this_is_merged_and_the_list_made_after_it_is_whole() {
+    let (found, given) = check(
+        "const status = (null! as globalThis.ResponseInit).status; const which = (null! as globalThis.Ordered).which();
+const space: typeof globalThis.Space.b = null!;",
+    );
+    assert_eq!(type_of(&found, "status"), "number | undefined");
+    assert_eq!((type_of(&found, "which"), type_of(&found, "space")), ("\"scoped\"", "2"));
+    assert!(!given.iter().any(|f| f == "*" || f == UNUSED), "{given:?}");
+
+    let (found, given) = check(
+        "type Has<K> = K extends keyof typeof globalThis ? 1 : 2;
+const named = (null! as globalThis.Both).a; const has: Has<'reachable'> = null!;
+const own = window.document; const reached = globalThis.reachable; const last: globalThis.Inner = null!;",
+    );
+    assert_eq!((type_of(&found, "named"), type_of(&found, "has")), ("7", "1"));
+    assert_eq!((type_of(&found, "own"), type_of(&found, "reached")), ("Document", "5"));
+    assert_eq!(type_of(&found, "last"), "Inner");
+    assert!(given.iter().any(|f| f == "*"));
+}

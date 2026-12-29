@@ -2198,9 +2198,7 @@ impl Checker {
             return;
         }
         // Combinations of function, class, enum and module
-        if symbol == self.global_this_symbol {
-            self.merge_all_globals();
-        }
+        self.merge_all_globals_to_list(symbol);
         let mut members = self.get_exports_of_symbol(symbol);
         if symbol == self.global_this_symbol {
             let vars_only = SymbolTable::new();

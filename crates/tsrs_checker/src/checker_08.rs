@@ -2140,6 +2140,9 @@ impl Checker {
 
     // checker.go:16454
     pub(crate) fn get_exports_of_module(&mut self, module_symbol: P<Symbol>) -> P<SymbolTable> {
+        if let Some(globals) = self.exports_of_global_this(module_symbol) {
+            return globals;
+        }
         let links = self.module_symbol_links.get(module_symbol);
         if links.resolved_exports.get().is_none() {
             // A nested computation of the same table (export * cycles) caches its result, which this one then replaces.
